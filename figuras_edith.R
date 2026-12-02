@@ -62,25 +62,47 @@ if (length(archivo) > 0) {
 }
 setwd(carpeta)
 
-# Tema común: limpio, sin título dentro de la imagen, leyenda abajo,
-# títulos de ejes en negrita.
-tema_fig <- theme_minimal(base_size = 12) +
+# Paleta EVA-01 (Publication Light) + acentos de contraste EVA-02.
+eva_control <- "#90EE90"
+eva_purpura <- "#8E7CC3"
+eva_magenta <- "#FF1493"
+eva_violeta <- "#5E4396"
+eva_lavanda <- "#C5B4E3"
+eva_ambar   <- "#FF9F1C"
+eva_gris    <- "#BDBDBD"
+eva_rojo02  <- "#E63946"
+eva_naranja <- "#FF6B00"
+eva_tinta   <- "#1A1A1A"
+eva_subtxt  <- "#4A4A4A"
+
+# Tema común de publicación: marco negro nítido, cuadrícula mayor punteada,
+# sin cuadrícula menor, sin título dentro de la imagen (regla de revista),
+# leyenda abajo y títulos de ejes en negrita.
+tema_publicacion <- theme_minimal(base_size = 12) +
   theme(
+    plot.title = element_text(face = "bold", size = 13, hjust = 0.5, color = eva_tinta),
+    plot.subtitle = element_text(size = 11, hjust = 0.5, color = eva_subtxt),
+    plot.title.position = "plot",
+    axis.title = element_text(face = "bold", size = 12, color = eva_tinta),
+    axis.text = element_text(size = 11, color = eva_tinta),
+    axis.ticks = element_line(color = eva_tinta, linewidth = 0.5),
+    panel.border = element_rect(color = eva_tinta, fill = NA, linewidth = 0.7),
+    panel.grid.major = element_line(color = "gray84", linetype = "dotted", linewidth = 0.45),
+    panel.grid.minor = element_blank(),
+    panel.background = element_rect(fill = "white", color = NA),
+    plot.background = element_rect(fill = "white", color = NA),
+    strip.background = element_rect(fill = "#F3EFFA", color = eva_tinta, linewidth = 0.6),
+    strip.text = element_text(face = "bold", size = 11, color = eva_tinta),
     legend.position = "bottom",
-    legend.title = element_text(face = "bold", size = 11),
-    legend.text = element_text(size = 11),
-    axis.title = element_text(face = "bold", size = 12),
-    axis.text = element_text(size = 11),
-    panel.grid.minor = element_blank()
+    legend.title = element_text(face = "bold", size = 11, color = eva_tinta),
+    legend.text = element_text(size = 11, color = eva_tinta),
+    plot.margin = margin(10, 14, 10, 10)
   )
 
-# Paleta compatible con visión de color deficiente (Okabe-Ito).
-azul <- "#0072B2"
-
 # Etiquetas de taxones: género y especie en itálica, rangos superiores
-# en romana. Devuelve expresiones plotmath, una por etiqueta.
+# en romana. Devuelve un vector de expresiones plotmath, una por etiqueta.
 etiqueta_taxon <- function(x) {
-  lapply(x, function(et) {
+  cadenas <- vapply(x, function(et) {
     partes <- strsplit(et, " ", fixed = TRUE)[[1]]
     es_especie <- length(partes) >= 2 &&
       grepl("^[A-Z][a-z]+$", partes[1]) && grepl("^[a-z]+$", partes[2])
@@ -90,16 +112,17 @@ etiqueta_taxon <- function(x) {
       nombre <- paste(partes[1], partes[2])
       resto <- paste(partes[-(1:2)], collapse = " ")
       if (nzchar(resto)) {
-        parse(text = paste0('italic("', nombre, '")~"', resto, '"'))[[1]]
+        paste0('italic("', nombre, '")~"', resto, '"')
       } else {
-        parse(text = paste0('italic("', nombre, '")'))[[1]]
+        paste0('italic("', nombre, '")')
       }
     } else if (length(partes) == 1 && et %in% c("Pseudomonas")) {
-      parse(text = paste0('italic("', et, '")'))[[1]]
+      paste0('italic("', et, '")')
     } else {
-      parse(text = paste0('"', et, '"'))[[1]]
+      paste0('"', et, '"')
     }
-  })
+  }, character(1))
+  parse(text = cadenas)
 }
 
 # ---------------------------------------------------------------------------
@@ -111,25 +134,30 @@ kraken <- read_csv("datos_kraken.csv", show_col_types = FALSE) %>%
   mutate(taxon = factor(taxon, levels = rev(taxon[order(conteo)])))
 
 colores_rango <- c(
-  "Domain" = "#0072B2", "Clade" = "#56B4E9", "Phylum" = "#009E73",
-  "Family" = "#E69F00", "Genus" = "#D55E00", "Species" = "#CC79A7",
-  "Group" = "#999999"
+  "Domain"  = eva_violeta,
+  "Clade"   = eva_purpura,
+  "Phylum"  = eva_control,
+  "Family"  = eva_ambar,
+  "Genus"   = eva_naranja,
+  "Species" = eva_magenta,
+  "Group"   = eva_gris
 )
 
 figura1 <- ggplot(kraken, aes(x = conteo, y = taxon, fill = rango)) +
-  geom_col() +
+  geom_col(color = eva_tinta, linewidth = 0.35, width = 0.74) +
   scale_x_log10(
     labels = c("1,000", "10,000", "100,000", "1M", "10M", "50M"),
-    breaks = c(1e3, 1e4, 1e5, 1e6, 1e7, 5e7)
+    breaks = c(1e3, 1e4, 1e5, 1e6, 1e7, 5e7),
+    expand = expansion(mult = c(0, 0.06))
   ) +
   scale_y_discrete(labels = etiqueta_taxon) +
   scale_fill_manual(values = colores_rango) +
   labs(
-    x = "Assigned units (log10 scale)",
+    x = expression(bold("Assigned units (") * bold(log)[bold("10")] * bold(" scale)")),
     y = NULL,
     fill = "Taxonomic rank"
   ) +
-  tema_fig
+  tema_publicacion
 
 ggsave("figura1_kraken.png", figura1, width = 9, height = 6, dpi = 300, bg = "white")
 
@@ -144,25 +172,31 @@ ani <- read_csv("datos_ani.csv", show_col_types = FALSE) %>%
   mutate(referencia = factor(referencia, levels = referencia[order(ani)]))
 
 colores_grupo <- c(
-  "C. vulgaris" = "#0072B2",
-  "Other Chlorella" = "#009E73",
-  "Other genus" = "#E69F00"
+  "C. vulgaris"     = eva_purpura,
+  "Other Chlorella" = eva_control,
+  "Other genus"     = eva_naranja
+)
+etiquetas_grupo <- c(
+  "C. vulgaris"     = expression(italic("C. vulgaris")),
+  "Other Chlorella" = expression("Other " * italic("Chlorella")),
+  "Other genus"     = "Other genus"
 )
 
 figura2 <- ggplot(ani, aes(x = ani, y = referencia, fill = grupo)) +
-  geom_col() +
-  geom_vline(xintercept = 95, linetype = "dashed", color = "black") +
-  annotate("text", x = 95.3, y = 1, label = "95% threshold", size = 3.5, hjust = 0) +
+  geom_col(color = eva_tinta, linewidth = 0.35, width = 0.74) +
+  geom_vline(xintercept = 95, linetype = "dashed", color = eva_magenta, linewidth = 0.75) +
+  annotate("text", x = 95.3, y = 1.2, label = "95% threshold",
+           size = 3.5, hjust = 0, fontface = "bold", color = eva_magenta) +
   coord_cartesian(xlim = c(80, 101)) +
-  scale_x_continuous(breaks = seq(80, 100, 5)) +
+  scale_x_continuous(breaks = seq(80, 100, 5), expand = expansion(mult = c(0, 0.02))) +
   scale_y_discrete(labels = etiqueta_taxon) +
-  scale_fill_manual(values = colores_grupo) +
+  scale_fill_manual(values = colores_grupo, labels = etiquetas_grupo) +
   labs(
-    x = "Average nucleotide identity (ANIm), %",
+    x = "Average nucleotide identity (ANIm, %)",
     y = NULL,
     fill = "Group"
   ) +
-  tema_fig
+  tema_publicacion
 
 ggsave("figura2_ani.png", figura2, width = 9, height = 6, dpi = 300, bg = "white")
 
@@ -174,26 +208,34 @@ busco <- read_csv("datos_busco.csv", show_col_types = FALSE) %>%
     categoria = factor(
       categoria,
       levels = c("Missing", "Fragmented", "Complete duplicated", "Complete single-copy")
-    )
+    ),
+    color_texto = ifelse(categoria %in% c("Complete single-copy", "Missing"), "white", eva_tinta)
   )
 
 figura3 <- ggplot(busco, aes(x = "", y = conteo, fill = categoria)) +
-  geom_col(width = 0.5) +
+  geom_col(width = 0.45, color = eva_tinta, linewidth = 0.4) +
   geom_text(
-    aes(label = paste0(conteo, " (", porcentaje, "%)")),
-    position = position_stack(vjust = 0.5), size = 4
+    aes(label = paste0(conteo, " (", sprintf("%.2f", porcentaje), "%)"),
+        color = I(color_texto), group = categoria),
+    position = position_stack(vjust = 0.5), size = 4, fontface = "bold"
   ) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.05))) +
   scale_fill_manual(values = c(
-    "Complete single-copy" = "#0072B2",
-    "Complete duplicated" = "#56B4E9",
-    "Fragmented" = "#E69F00",
-    "Missing" = "#D55E00"
+    "Complete single-copy" = eva_purpura,
+    "Complete duplicated"  = eva_lavanda,
+    "Fragmented"           = eva_ambar,
+    "Missing"              = eva_rojo02
   )) +
   labs(
-    x = NULL, y = "Orthologs (n = 425)",
+    x = NULL,
+    y = expression(bold("Orthologs (") * bolditalic("n") * bold(" = 425)")),
     fill = "BUSCO category"
   ) +
-  tema_fig
+  tema_publicacion +
+  theme(
+    axis.ticks.x = element_blank(),
+    panel.grid.major.x = element_blank()
+  )
 
 ggsave("figura3_busco.png", figura3, width = 8, height = 6, dpi = 300, bg = "white")
 
@@ -204,14 +246,16 @@ anotacion <- read_csv("datos_anotacion.csv", show_col_types = FALSE) %>%
   mutate(etapa = factor(etapa, levels = rev(etapa)))
 
 figura4 <- ggplot(anotacion, aes(x = conteo, y = etapa)) +
-  geom_col(fill = azul) +
-  geom_text(aes(label = comma(conteo)), hjust = -0.1, size = 4) +
-  scale_x_continuous(labels = comma, limits = c(0, 55000)) +
+  geom_col(fill = eva_purpura, color = eva_tinta, linewidth = 0.35, width = 0.72) +
+  geom_text(aes(label = comma(conteo)), hjust = -0.12, size = 3.8,
+            color = eva_tinta, fontface = "bold") +
+  scale_x_continuous(labels = comma, limits = c(0, 56000),
+                     expand = expansion(mult = c(0, 0.02))) +
   labs(
     x = "Sequences",
     y = NULL
   ) +
-  tema_fig
+  tema_publicacion
 
 ggsave("figura4_anotacion.png", figura4, width = 9, height = 5, dpi = 300, bg = "white")
 
@@ -226,22 +270,19 @@ cog <- read_csv("datos_cog.csv", show_col_types = FALSE) %>%
   mutate(categoria = factor(categoria, levels = categoria[order(conteo)]))
 
 figura5 <- ggplot(cog, aes(x = conteo, y = categoria)) +
-  geom_col(fill = azul) +
-  geom_text(aes(label = paste0(conteo, " (", porcentaje, "%)")), hjust = -0.1, size = 3.5) +
-  scale_x_continuous(labels = comma, limits = c(0, 10000)) +
+  geom_col(fill = eva_purpura, color = eva_tinta, linewidth = 0.35, width = 0.74) +
+  geom_text(aes(label = paste0(comma(conteo), " (", sprintf("%.2f", porcentaje), "%)")),
+            hjust = -0.08, size = 3.3, color = eva_tinta) +
+  scale_x_continuous(labels = comma, limits = c(0, 10800),
+                     expand = expansion(mult = c(0, 0.02))) +
   labs(
     x = "Assigned genes",
     y = NULL
   ) +
-  theme_minimal(base_size = 11) +
-  theme(
-    legend.position = "bottom",
-    axis.title = element_text(face = "bold", size = 12),
-    axis.text = element_text(size = 11),
-    panel.grid.minor = element_blank()
-  )
+  tema_publicacion +
+  theme(axis.text.y = element_text(size = 10, color = eva_tinta))
 
-ggsave("figura5_cog.png", figura5, width = 10, height = 7, dpi = 300, bg = "white")
+ggsave("figura5_cog.png", figura5, width = 10.5, height = 7, dpi = 300, bg = "white")
 
 # ---------------------------------------------------------------------------
 # Figura S0 (suplementaria). Comparación QUAST de los cuatro ensambladores
@@ -253,46 +294,53 @@ quast <- read_csv("datos_quast.csv", show_col_types = FALSE) %>%
   ))
 
 colores <- c(
-  "Unicycler" = "#0072B2", "ABySS" = "#E69F00",
-  "MEGAHIT" = "#D55E00", "SPAdes" = "#009E73"
+  "Unicycler" = eva_purpura,
+  "ABySS"     = eva_ambar,
+  "MEGAHIT"   = eva_rojo02,
+  "SPAdes"    = eva_control
 )
 
-tema_panel <- theme_minimal(base_size = 11) +
-  theme(legend.position = "none")
+tema_panel <- tema_publicacion +
+  theme(
+    legend.position = "none",
+    axis.text = element_text(size = 10, color = eva_tinta),
+    axis.title = element_text(face = "bold", size = 11, color = eva_tinta),
+    plot.margin = margin(8, 10, 8, 8)
+  )
 
 panel_n50 <- ggplot(quast, aes(x = ensamblador, y = n50, fill = ensamblador)) +
-  geom_col() +
-  geom_text(aes(label = comma(n50)), vjust = -0.4, size = 3.5) +
+  geom_col(color = eva_tinta, linewidth = 0.35, width = 0.65) +
+  geom_text(aes(label = comma(n50)), vjust = -0.45, size = 3.5, color = eva_tinta, fontface = "bold") +
   scale_fill_manual(values = colores) +
-  scale_y_continuous(labels = comma, limits = c(0, 28000)) +
+  scale_y_continuous(labels = comma, expand = expansion(mult = c(0, 0.15))) +
   labs(x = NULL, y = "N50 (bp)") +
   tema_panel
 
 panel_contigs <- ggplot(quast, aes(x = ensamblador, y = contigs_500, fill = ensamblador)) +
-  geom_col() +
-  geom_text(aes(label = comma(contigs_500)), vjust = -0.4, size = 3.5) +
+  geom_col(color = eva_tinta, linewidth = 0.35, width = 0.65) +
+  geom_text(aes(label = comma(contigs_500)), vjust = -0.45, size = 3.5, color = eva_tinta, fontface = "bold") +
   scale_fill_manual(values = colores) +
-  scale_y_continuous(labels = comma, limits = c(0, 36000)) +
-  labs(x = NULL, y = "Contigs >= 500 bp") +
+  scale_y_continuous(labels = comma, expand = expansion(mult = c(0, 0.15))) +
+  labs(x = NULL, y = expression(bold("Contigs ") >= bold("500 bp"))) +
   tema_panel
 
 panel_span <- ggplot(quast, aes(x = ensamblador, y = span_500 / 1e6, fill = ensamblador)) +
-  geom_col() +
-  geom_text(aes(label = round(span_500 / 1e6, 2)), vjust = -0.4, size = 3.5) +
+  geom_col(color = eva_tinta, linewidth = 0.35, width = 0.65) +
+  geom_text(aes(label = sprintf("%.2f", span_500 / 1e6)), vjust = -0.45, size = 3.5, color = eva_tinta, fontface = "bold") +
   scale_fill_manual(values = colores) +
-  scale_y_continuous(limits = c(0, 185)) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.15))) +
   labs(x = NULL, y = "Span (Mb)") +
   tema_panel
 
 panel_mayor <- ggplot(quast, aes(x = ensamblador, y = contig_mayor, fill = ensamblador)) +
-  geom_col() +
-  geom_text(aes(label = comma(contig_mayor)), vjust = -0.4, size = 3.5) +
+  geom_col(color = eva_tinta, linewidth = 0.35, width = 0.65) +
+  geom_text(aes(label = comma(contig_mayor)), vjust = -0.45, size = 3.5, color = eva_tinta, fontface = "bold") +
   scale_fill_manual(values = colores) +
-  scale_y_continuous(labels = comma, limits = c(0, 1600000)) +
+  scale_y_continuous(labels = comma, expand = expansion(mult = c(0, 0.15))) +
   labs(x = NULL, y = "Largest contig (bp)") +
   tema_panel
 
-figura_s0 <- gridExtra::grid.arrange(
+figura_s0 <- gridExtra::arrangeGrob(
   panel_n50, panel_contigs, panel_span, panel_mayor,
   ncol = 2
 )
